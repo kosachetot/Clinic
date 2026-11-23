@@ -14,15 +14,13 @@ class DashboardController extends Controller
     public function stats(Request $request): JsonResponse
     {
         $years = PhilpenAssessment::query()->pluck('year')
-            ->merge(AnnualMedicalExam::query()->pluck('year'))
-            ->unique()
-            ->sortDesc()
-            ->values();
+        ->merge(AnnualMedicalExam::where('status', 'completed')->pluck('year'))
+        ->unique()->sortDesc()->values();
 
         $year = (int) $request->input('year', $years->first() ?? now()->year);
 
         $philpen = PhilpenAssessment::where('year', $year)->get();
-        $ame = AnnualMedicalExam::where('year', $year)->get();
+        $ame = AnnualMedicalExam::where('year', $year)->where('status', 'completed')->get();
 
         $divisions = Hris::divisionsWithHeadcount();
         $totalRegular = Hris::regularCount();
@@ -95,6 +93,15 @@ class DashboardController extends Controller
                 'without' => $count(fn ($r) => $r->hypertension === 'no'),
                 'by_age_group' => $this->byAgeGroup($withHypertension),
             ],
+
+            'blood_pressure' => [
+                'normal' => $count(fn ($r) => $r->bp_category === 'normal'),
+                'elevated' => $count(fn ($r) => $r->bp_category === 'elevated'),
+                'stage1' => $count(fn ($r) => $r->bp_category === 'stage1'),
+                'stage2' => $count(fn ($r) => $r->bp_category === 'stage2'),
+                'severe' => $count(fn ($r) => $r->bp_category === 'severe'),
+                'not_recorded' => $count(fn ($r) => $r->bp_category === null),
+            ],
         ];
     }
 
@@ -159,11 +166,13 @@ class DashboardController extends Controller
     {
         $philpenIds = $philpen->pluck('emp_id')->unique();
         $ameIds = $ame->pluck('emp_id')->unique();
-        $complete = $philpenIds->intersect($ameIds)->count();
 
         return [
-            'complete' => $complete,
-            'either_only' => $philpenIds->merge($ameIds)->unique()->count() - $complete,
+            'philpen_total' => $philpenIds->count(),
+            'ame_total' => $ameIds->count(),
+            'complete' => $philpenIds->intersect($ameIds)->count(),
+            'philpen_only' => $philpenIds->diff($ameIds)->count(),
+            'ame_only' => $ameIds->diff($philpenIds)->count(),
         ];
     }
 

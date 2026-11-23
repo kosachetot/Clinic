@@ -22,4 +22,50 @@ class PhilpenAssessment extends Model
             'waist_cm' => 'float',
         ];
     }
+
+    protected $appends = ['bp1', 'bp2', 'bp3'];
+
+public function getBp1Attribute(): ?string
+{
+    return $this->bpText(1);
+}
+
+public function getBp2Attribute(): ?string
+{
+    return $this->bpText(2);
+}
+
+public function getBp3Attribute(): ?string
+{
+    return $this->bpText(3);
+}
+
+private function bpText(int $i): ?string
+{
+    $s = $this->getAttribute("bp{$i}_systolic");
+    $d = $this->getAttribute("bp{$i}_diastolic");
+
+    return $s !== null && $d !== null ? "{$s}/{$d}" : null;
+}
+    public static function bpCategory(?int $sys, ?int $dia): ?string
+{
+    if ($sys === null || $dia === null) {
+        return null;
+    }
+
+    if ($sys > 180 || $dia > 120) {
+        return 'severe';
+    }
+    if ($sys >= 140 || $dia >= 90) {
+        return 'stage2';
+    }
+    if ($sys >= 130 || $dia >= 80) {
+        return 'stage1';
+    }
+    if ($sys >= 120) {
+        return 'elevated'; // diastolic < 80 na rito
+    }
+
+    return 'normal';
+}
 }

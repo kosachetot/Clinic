@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AnnualMedicalExamController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DivisionController;
@@ -14,7 +15,14 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/divisions', [DivisionController::class, 'index']);
 Route::get('/employees', [EmployeeController::class, 'index']);
 Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
+Route::get('/audit-logs', [AuditLogController::class, 'index']);
+
+// These must stay ABOVE the apiResource lines, otherwise "years" and "export" are read as an ID
 Route::get('/philpen-assessments/years', [PhilpenAssessmentController::class, 'years']);
+Route::get('/philpen-assessments/export', [PhilpenAssessmentController::class, 'export']);
 Route::get('/annual-medical-exams/years', [AnnualMedicalExamController::class, 'years']);
+Route::get('/annual-medical-exams/export', [AnnualMedicalExamController::class, 'export']);
+
 Route::apiResource('philpen-assessments', PhilpenAssessmentController::class);
 Route::apiResource('annual-medical-exams', AnnualMedicalExamController::class);
+
