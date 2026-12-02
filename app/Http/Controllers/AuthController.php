@@ -24,6 +24,11 @@ class AuthController extends Controller
             return response()->json(['message' => 'Invalid username or password'], 401);
         }
 
+        // Only the clinic staff listed in config/clinic.php may use this system
+        if (! in_array((int) $user->id, config('clinic.allowed_user_ids', []), true)) {
+            return response()->json(['message' => 'Your account does not have access to the Clinic system.'], 403);
+        }
+
         $emp = DB::connection('hris')->table('hris_main')
             ->where('id', $user->emp_id)
             ->first();

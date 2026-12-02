@@ -9,7 +9,8 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\PhilpenAssessmentController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/login', [AuthController::class, 'login']);
+// At most 5 login attempts per minute, to slow down password guessing
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
 // TEMPORARY: the routes below are NOT protected yet. Token login (Sanctum) is the next step.
 Route::get('/divisions', [DivisionController::class, 'index']);

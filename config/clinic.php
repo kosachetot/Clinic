@@ -1,6 +1,16 @@
 <?php
 
 return [
+    // Only these HRIS accounts (users.id in the HRIS database) can log in to the Clinic system.
+    // The ID is used instead of the username so access stays the same if a username is changed.
+    'allowed_user_ids' => [
+        1,   // superadmin (Administrator)
+        523, // mfdemegillo (Maclaine Mia Yonnick Demegillo)
+        290, // jmestorninos (Joanna Carla Estorninos)
+        675, // mjmapayag (Mustafa Mapayag)
+        574, // rukadalim (Rohayna Kadalim)
+    ],
+
     // Divisions come from the HRIS divisions table. Use this to show a short code
     // on the dashboard instead of the long HRIS office name: 'HRIS office' => 'shown as'
     'division_aliases' => [

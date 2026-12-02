@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Models\AnnualMedicalExam;
 use Illuminate\Support\Facades\DB;
 use App\Support\Audit;
@@ -352,7 +353,8 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
             'encoded_by' => ['nullable', 'string', 'max:100'],
         ]);
     }
-        // Split "120/80" into systolic/diastolic, average the 2nd and 3rd readings, then classify
+    // Split "120/80" into systolic/diastolic, then classify:
+    // a normal 1st reading is used as is; otherwise the 2nd and 3rd readings are averaged
     private function withBloodPressure(array $data): array
     {
         foreach ([1, 2, 3] as $i) {
@@ -365,6 +367,36 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
             } else {
                 $data["bp{$i}_systolic"] = null;
                 $data["bp{$i}_diastolic"] = null;
+            }
+        }
+
+        $firstCategory = PhilpenAssessment::bpCategory($data['bp1_systolic'], $data['bp1_diastolic']);
+
+        // Normal 1st reading: that reading is the result, 2nd and 3rd are not needed
+        if ($firstCategory === 'normal') {
+            foreach ([2, 3] as $i) {
+                $data["bp{$i}_systolic"] = null;
+                $data["bp{$i}_diastolic"] = null;
+            }
+
+            $data['bp_avg_systolic'] = $data['bp1_systolic'];
+            $data['bp_avg_diastolic'] = $data['bp1_diastolic'];
+            $data['bp_category'] = 'normal';
+
+            return $data;
+        }
+
+        // 1st reading is not normal: 2nd and 3rd readings are required
+        if ($firstCategory !== null) {
+            $missing = [];
+            foreach ([2, 3] as $i) {
+                if ($data["bp{$i}_systolic"] === null) {
+                    $missing["bp{$i}"] = 'Required because the 1st reading is not normal.';
+                }
+            }
+
+            if ($missing) {
+                throw ValidationException::withMessages($missing);
             }
         }
 
