@@ -56,7 +56,8 @@ class PhilpenAssessmentController extends Controller
 
         $perPage = min(max((int) $request->input('per_page', 15), 1), 100);
 
-        $paginator = $query->orderBy('employee_name')->paginate($perPage);
+        // Latest encoded first; id breaks ties between records saved in the same second
+        $paginator = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
 
         $exams = AnnualMedicalExam::whereIn('emp_id', $paginator->getCollection()->pluck('emp_id'))
             ->whereIn('year', $paginator->getCollection()->pluck('year'))
