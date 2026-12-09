@@ -15,7 +15,8 @@ class EmployeeController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $limit = min(max((int) $request->input('limit', 25), 1), 50);
+        // High enough to list every regular employee (about 105) when nothing is typed yet
+        $limit = min(max((int) $request->input('limit', 300), 1), 300);
 
         $query = Hris::regularEmployees()->select([
             'i.emp_id',
