@@ -11,11 +11,15 @@ use Illuminate\Support\Facades\DB;
  */
 class Hris
 {
-    // hr_infos.emp_status: 1 = regular employee, 0 = COS
+    // hr_infos.emp_status: 1 = active, 0 = no longer employed
+    public const ACTIVE = 1;
+
+    // hr_infos.emp_type: 1 = regular, 0 = COS / JO (NULL = incomplete record).
+    // Same meaning as the HRIS dashboard and reports.
     public const REGULAR = 1;
 
     /**
-     * One row per regular employee: the latest hr_infos record,
+     * One row per active regular employee: the latest hr_infos record,
      * joined with personal details, position and division.
      */
     public static function regularEmployees(): Builder
@@ -24,7 +28,10 @@ class Hris
             ->join('hris_main as m', 'm.id', '=', 'i.emp_id')
             ->leftJoin('positions as p', 'p.id', '=', 'i.position_id')
             ->leftJoin('divisions as d', 'd.id', '=', 'i.division_id')
-            ->where('i.emp_status', self::REGULAR)
+            ->where('i.emp_status', self::ACTIVE)
+            ->where('i.emp_type', self::REGULAR)
+            // The HRIS system account is recorded as a regular employee
+            ->whereNot(fn ($q) => $q->where('m.sur_name', 'Administrator')->where('m.first_name', 'Administrator'))
             ->whereRaw('i.id = (select max(i2.id) from hr_infos as i2 where i2.emp_id = i.emp_id)');
     }
 
