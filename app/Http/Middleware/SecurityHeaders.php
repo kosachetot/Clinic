@@ -19,7 +19,8 @@ class SecurityHeaders
         $headers = $response->headers;
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('X-Frame-Options', 'DENY');
-        $headers->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+        // form-action and base-uri do not fall back to default-src, so they are listed too
+        $headers->set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'");
         $headers->set('Referrer-Policy', 'no-referrer');
         $headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
