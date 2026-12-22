@@ -77,9 +77,9 @@ class DashboardController extends Controller
                 'active' => $count(fn ($r) => $r->physically_active === true),
                 'inactive' => $count(fn ($r) => $r->physically_active === false),
             ],
-            'nutrition' => [
-                'high_fat_salt_sugar' => $count(fn ($r) => $r->high_fat_salt_sugar === true),
-                'no' => $count(fn ($r) => $r->high_fat_salt_sugar === false),
+            'fruit_veg_intake' => [
+                'adequate' => $count(fn ($r) => $r->fruit_veg_intake === true),
+                'inadequate' => $count(fn ($r) => $r->fruit_veg_intake === false),
             ],
             'needs_counselling' => $count(fn ($r) => $r->needs_counselling === true),
             'burnout' => [

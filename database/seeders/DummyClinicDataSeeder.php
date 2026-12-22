@@ -56,7 +56,6 @@ class DummyClinicDataSeeder extends Seeder
                         'alcohol_intake' => $this->weighted(['heavy' => 21, 'occasional' => 45, 'none' => 34]),
                         'physically_active' => $this->chance(37),
                         'fruit_veg_intake' => $this->chance(60),
-                        'high_fat_salt_sugar' => $this->chance(75),
                         'bmi_status' => $this->weighted(['underweight' => 5, 'normal' => 40, 'overweight' => 30, 'obese' => 25]),
                         'waist_cm' => mt_rand(600, 1100) / 10,
                         'srq_score' => mt_rand(0, 20),

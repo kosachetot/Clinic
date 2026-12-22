@@ -158,7 +158,6 @@ private const YES_NO = [
     'second_hand_smoke' => ['AF', 'AG'],
     'physically_active' => ['AJ', 'AK'],
     'fruit_veg_intake' => ['AL', 'AM'],
-    'high_fat_salt_sugar' => ['AN', 'AO'],
 ];
 
 // field => [Yes, No, IDK, Meds columns]
@@ -226,7 +225,7 @@ public function export(Request $request): StreamedResponse
 
     $firstRow = 6;
     $lastFormattedRow = 137;
-    $lastCol = 'AV';
+    $lastCol = 'AT';
 
     // Rows beyond the pre-formatted ones copy the style of the first data row
     for ($r = $lastFormattedRow + 1; $r <= $firstRow + $rows->count() - 1; $r++) {
@@ -287,17 +286,17 @@ public function export(Request $request): StreamedResponse
         }
 
         $this->text($sheet, "U{$r}", self::BP_LABELS[$row->bp_category] ?? '');
-        $this->text($sheet, "AP{$r}", $row->bmi_status ? ucfirst($row->bmi_status) : '');
-        $sheet->setCellValue("AQ{$r}", $row->waist_cm);
-        $sheet->setCellValue("AR{$r}", $row->srq_score);
+        $this->text($sheet, "AN{$r}", $row->bmi_status ? ucfirst($row->bmi_status) : '');
+        $sheet->setCellValue("AO{$r}", $row->waist_cm);
+        $sheet->setCellValue("AP{$r}", $row->srq_score);
 
         if ($row->needs_counselling !== null) {
-            $this->text($sheet, "AS{$r}", $row->needs_counselling ? 'Yes' : 'No');
+            $this->text($sheet, "AQ{$r}", $row->needs_counselling ? 'Yes' : 'No');
         }
 
-        $sheet->setCellValue("AT{$r}", $row->burnout_score);
-        $this->text($sheet, "AU{$r}", self::BURNOUT_LABELS[$row->burnout_category] ?? '');
-        $this->text($sheet, "AV{$r}", $row->remarks);
+        $sheet->setCellValue("AR{$r}", $row->burnout_score);
+        $this->text($sheet, "AS{$r}", self::BURNOUT_LABELS[$row->burnout_category] ?? '');
+        $this->text($sheet, "AT{$r}", $row->remarks);
     }
 
     $filename = 'PhilPEN_and_MH_'.($year ?? 'all_years').'.xlsx';
@@ -339,7 +338,6 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
             'alcohol_intake' => ['nullable', Rule::in(['heavy', 'occasional', 'none'])],
             'physically_active' => $yesNo,
             'fruit_veg_intake' => $yesNo,
-            'high_fat_salt_sugar' => $yesNo,
             'bmi_status' => ['nullable', Rule::in(['underweight', 'normal', 'overweight', 'obese'])],
             'waist_cm' => ['nullable', 'numeric', 'between:30,250'],
             'srq_score' => ['nullable', 'integer', 'between:0,30'],
@@ -355,7 +353,8 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
         ]);
     }
     // Split "120/80" into systolic/diastolic, then classify:
-    // a normal 1st reading is used as is; otherwise the 2nd and 3rd readings are averaged
+    // a normal 1st reading is used as is; otherwise a normal 2nd reading is used as is;
+    // otherwise the 2nd and 3rd readings are averaged
     private function withBloodPressure(array $data): array
     {
         foreach ([1, 2, 3] as $i) {
@@ -375,29 +374,23 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
 
         // Normal 1st reading: that reading is the result, 2nd and 3rd are not needed
         if ($firstCategory === 'normal') {
-            foreach ([2, 3] as $i) {
-                $data["bp{$i}_systolic"] = null;
-                $data["bp{$i}_diastolic"] = null;
-            }
-
-            $data['bp_avg_systolic'] = $data['bp1_systolic'];
-            $data['bp_avg_diastolic'] = $data['bp1_diastolic'];
-            $data['bp_category'] = 'normal';
-
-            return $data;
+            return $this->bpResult($data, 1, [2, 3]);
         }
 
-        // 1st reading is not normal: 2nd and 3rd readings are required
         if ($firstCategory !== null) {
-            $missing = [];
-            foreach ([2, 3] as $i) {
-                if ($data["bp{$i}_systolic"] === null) {
-                    $missing["bp{$i}"] = 'Required because the 1st reading is not normal.';
-                }
+            // 1st reading is not normal: the 2nd reading is required
+            if ($data['bp2_systolic'] === null) {
+                throw ValidationException::withMessages(['bp2' => 'Required because the 1st reading is not normal.']);
             }
 
-            if ($missing) {
-                throw ValidationException::withMessages($missing);
+            // Normal 2nd reading: that reading is the result, the 3rd is not needed
+            if (PhilpenAssessment::bpCategory($data['bp2_systolic'], $data['bp2_diastolic']) === 'normal') {
+                return $this->bpResult($data, 2, [3]);
+            }
+
+            // 2nd reading is still not normal: the 3rd reading is required
+            if ($data['bp3_systolic'] === null) {
+                throw ValidationException::withMessages(['bp3' => 'Required because the 2nd reading is not normal.']);
             }
         }
 
@@ -414,6 +407,20 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
         return $data;
     }
 
+    // Uses one normal reading as the result and clears the readings that are no longer needed
+    private function bpResult(array $data, int $reading, array $clear): array
+    {
+        foreach ($clear as $i) {
+            $data["bp{$i}_systolic"] = null;
+            $data["bp{$i}_diastolic"] = null;
+        }
+
+        $data['bp_avg_systolic'] = $data["bp{$reading}_systolic"];
+        $data['bp_avg_diastolic'] = $data["bp{$reading}_diastolic"];
+        $data['bp_category'] = 'normal';
+
+        return $data;
+    }
 
     private function duplicateExists(int $empId, int $year, ?int $ignoreId = null): bool
     {
