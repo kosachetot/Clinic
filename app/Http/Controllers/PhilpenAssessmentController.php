@@ -353,8 +353,9 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
         ]);
     }
     // Split "120/80" into systolic/diastolic, then classify:
-    // a normal 1st reading is used as is; otherwise a normal 2nd reading is used as is;
-    // otherwise the 2nd and 3rd readings are averaged
+    // a 1st reading within the baseline (config clinic.bp_baseline) is used as is; otherwise
+    // a 2nd reading within the baseline is used as is; otherwise the 2nd and 3rd are averaged.
+    // The category of the result still follows PhilpenAssessment::bpCategory.
     private function withBloodPressure(array $data): array
     {
         foreach ([1, 2, 3] as $i) {
@@ -370,27 +371,28 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
             }
         }
 
-        $firstCategory = PhilpenAssessment::bpCategory($data['bp1_systolic'], $data['bp1_diastolic']);
+        $baseline = $this->bpBaselineText();
+        $first = $this->withinBpBaseline($data['bp1_systolic'], $data['bp1_diastolic']);
 
-        // Normal 1st reading: that reading is the result, 2nd and 3rd are not needed
-        if ($firstCategory === 'normal') {
+        // 1st reading within the baseline: that reading is the result, 2nd and 3rd are not needed
+        if ($first === true) {
             return $this->bpResult($data, 1, [2, 3]);
         }
 
-        if ($firstCategory !== null) {
-            // 1st reading is not normal: the 2nd reading is required
+        if ($first === false) {
+            // 1st reading is above the baseline: the 2nd reading is required
             if ($data['bp2_systolic'] === null) {
-                throw ValidationException::withMessages(['bp2' => 'Required because the 1st reading is not normal.']);
+                throw ValidationException::withMessages(['bp2' => "Required because the 1st reading is above {$baseline}."]);
             }
 
-            // Normal 2nd reading: that reading is the result, the 3rd is not needed
-            if (PhilpenAssessment::bpCategory($data['bp2_systolic'], $data['bp2_diastolic']) === 'normal') {
+            // 2nd reading within the baseline: that reading is the result, the 3rd is not needed
+            if ($this->withinBpBaseline($data['bp2_systolic'], $data['bp2_diastolic'])) {
                 return $this->bpResult($data, 2, [3]);
             }
 
-            // 2nd reading is still not normal: the 3rd reading is required
+            // 2nd reading is still above the baseline: the 3rd reading is required
             if ($data['bp3_systolic'] === null) {
-                throw ValidationException::withMessages(['bp3' => 'Required because the 2nd reading is not normal.']);
+                throw ValidationException::withMessages(['bp3' => "Required because the 2nd reading is above {$baseline}."]);
             }
         }
 
@@ -407,7 +409,7 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
         return $data;
     }
 
-    // Uses one normal reading as the result and clears the readings that are no longer needed
+    // Uses one reading as the result and clears the readings that are no longer needed
     private function bpResult(array $data, int $reading, array $clear): array
     {
         foreach ($clear as $i) {
@@ -417,9 +419,25 @@ private function text(Worksheet $sheet, string $cell, ?string $value): void
 
         $data['bp_avg_systolic'] = $data["bp{$reading}_systolic"];
         $data['bp_avg_diastolic'] = $data["bp{$reading}_diastolic"];
-        $data['bp_category'] = 'normal';
+        $data['bp_category'] = PhilpenAssessment::bpCategory($data['bp_avg_systolic'], $data['bp_avg_diastolic']);
 
         return $data;
+    }
+
+    // true = at or below the baseline in config/clinic.php, false = above it, null = no reading
+    private function withinBpBaseline(?int $systolic, ?int $diastolic): ?bool
+    {
+        if ($systolic === null || $diastolic === null) {
+            return null;
+        }
+
+        return $systolic <= config('clinic.bp_baseline.systolic')
+            && $diastolic <= config('clinic.bp_baseline.diastolic');
+    }
+
+    private function bpBaselineText(): string
+    {
+        return config('clinic.bp_baseline.systolic').'/'.config('clinic.bp_baseline.diastolic');
     }
 
     private function duplicateExists(int $empId, int $year, ?int $ignoreId = null): bool

@@ -26,6 +26,14 @@ return [
         '60 up' => [61, 150],
     ],
 
+    // Blood pressure baseline (mmHg) set by the clinic nurse: a reading at or below
+    // this is accepted as the result; a reading above it needs another reading.
+    // Keep in step with BP_BASELINE in the frontend RecordFormDialog.vue.
+    'bp_baseline' => [
+        'systolic' => 140,
+        'diastolic' => 90,
+    ],
+
     // Laboratory limits (SI units) from the Annual Medical Exam sheet
     'lab' => [
         'hba1c_max' => 6.5,        // above this counts as diabetes mellitus
