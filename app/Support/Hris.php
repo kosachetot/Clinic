@@ -19,7 +19,7 @@ class Hris
     public const REGULAR = 1;
 
     /**
-     * One row per active regular employee: the latest hr_infos record,
+     * One row per active regular employee: the hr_infos record the HRMIS uses,
      * joined with personal details, position and division.
      */
     public static function regularEmployees(): Builder
@@ -32,7 +32,8 @@ class Hris
             ->where('i.emp_type', self::REGULAR)
             // The HRIS system account is recorded as a regular employee
             ->whereNot(fn ($q) => $q->where('m.sur_name', 'Administrator')->where('m.first_name', 'Administrator'))
-            ->whereRaw('i.id = (select max(i2.id) from hr_infos as i2 where i2.emp_id = i.emp_id)');
+            // Same row the HRMIS shows and edits (it always takes the first hr_infos row of an employee)
+            ->whereRaw('i.id = (select min(i2.id) from hr_infos as i2 where i2.emp_id = i.emp_id)');
     }
 
     public static function regularCount(): int
