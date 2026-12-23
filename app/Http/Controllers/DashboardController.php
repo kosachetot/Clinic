@@ -38,6 +38,48 @@ class DashboardController extends Controller
         ]);
     }
 
+    /**
+     * Names behind the coverage charts: every active regular employee, marked
+     * whether they have a PhilPEN assessment (type=philpen) or a completed
+     * annual medical exam (type=ame) for the year.
+     */
+    public function coverage(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'year' => ['required', 'integer', 'min:2000', 'max:2100'],
+            'type' => ['required', 'in:philpen,ame'],
+        ]);
+
+        $recorded = $data['type'] === 'philpen'
+            ? PhilpenAssessment::where('year', $data['year'])->pluck('emp_id')
+            : AnnualMedicalExam::where('year', $data['year'])->where('status', 'completed')->pluck('emp_id');
+
+        $recorded = $recorded->map(fn ($id) => (int) $id)->flip();
+
+        $employees = Hris::regularEmployees()
+            ->select([
+                'i.emp_id', 'd.office as division_office', 'p.position',
+                'm.sur_name', 'm.first_name', 'm.middle_name', 'm.suffix_name',
+            ])
+            ->orderBy('m.sur_name')
+            ->orderBy('m.first_name')
+            ->get()
+            ->map(fn ($row) => [
+                'emp_id' => (int) $row->emp_id,
+                'name' => Hris::formatName($row),
+                'division' => Hris::divisionCode($row->division_office),
+                'position' => $row->position ?: null,
+                'recorded' => $recorded->has((int) $row->emp_id),
+            ])
+            ->values();
+
+        return response()->json([
+            'year' => (int) $data['year'],
+            'type' => $data['type'],
+            'employees' => $employees,
+        ]);
+    }
+
     private function philpenStats(Collection $rows, array $divisions): array
     {
         $count = fn (callable $test): int => $rows->filter($test)->count();

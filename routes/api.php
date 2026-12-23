@@ -19,6 +19,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/divisions', [DivisionController::class, 'index']);
     Route::get('/employees', [EmployeeController::class, 'index']);
     Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
+    Route::get('/dashboard/coverage', [DashboardController::class, 'coverage']);
     Route::get('/audit-logs', [AuditLogController::class, 'index']);
 
     // These must stay ABOVE the apiResource lines, otherwise "years" and "export" are read as an ID

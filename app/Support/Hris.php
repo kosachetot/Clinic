@@ -69,6 +69,24 @@ class Hris
             ->all();
     }
 
+    /** "SURNAME, First M. Suffix" from a row with sur_name, first_name, middle_name and suffix_name */
+    public static function formatName(object $row): string
+    {
+        $name = trim((string) $row->sur_name).', '.trim((string) $row->first_name);
+
+        $middle = trim((string) $row->middle_name);
+        if ($middle !== '' && ! in_array(strtoupper($middle), ['N/A', 'NA', 'NONE'], true)) {
+            $name .= ' '.mb_substr($middle, 0, 1).'.';
+        }
+
+        $suffix = trim((string) $row->suffix_name);
+        if ($suffix !== '' && ! in_array(strtoupper($suffix), ['N/A', 'NA', 'NONE'], true)) {
+            $name .= ' '.$suffix;
+        }
+
+        return $name;
+    }
+
     public static function divisionCode(?string $office): ?string
     {
         if (! $office) {

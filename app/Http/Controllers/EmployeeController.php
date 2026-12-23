@@ -64,7 +64,7 @@ class EmployeeController extends Controller
     {
         return [
             'emp_id' => (int) $row->emp_id,
-            'name' => $this->formatName($row),
+            'name' => Hris::formatName($row),
             'designation' => $row->position ?: null,
             'division_id' => $row->division_id ? (int) $row->division_id : null,
             'division' => Hris::divisionCode($row->division_office),
@@ -73,23 +73,6 @@ class EmployeeController extends Controller
             'sex' => [1 => 'male', 2 => 'female'][(int) $row->sex] ?? null,
             'age' => $this->ageOf($row->date_birth),
         ];
-    }
-
-    private function formatName(object $row): string
-    {
-        $name = trim((string) $row->sur_name).', '.trim((string) $row->first_name);
-
-        $middle = trim((string) $row->middle_name);
-        if ($middle !== '' && ! in_array(strtoupper($middle), ['N/A', 'NA', 'NONE'], true)) {
-            $name .= ' '.mb_substr($middle, 0, 1).'.';
-        }
-
-        $suffix = trim((string) $row->suffix_name);
-        if ($suffix !== '' && ! in_array(strtoupper($suffix), ['N/A', 'NA', 'NONE'], true)) {
-            $name .= ' '.$suffix;
-        }
-
-        return $name;
     }
 
     // Only the age is sent to the frontend, never the birth date
